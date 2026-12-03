@@ -33,7 +33,8 @@
 # Stages:
 #   1. check-deps        — verify build tools
 #   2. bootstrap         — Fedora's filesystem + generic-release into work/rootfs
-#   3. base-overlay      — merge rootfs-overlay/, the latest Sawmill AppImage
+#   3. base-overlay      — merge rootfs-overlay/, the latest Sawmill AppImage and
+#                          docker-compose (GitHub releases)
 #   4. base-configure    — packages.list, the base's kmods (akmods), scripts/setup-chroot.sh
 #   5. base              — copy the base to work/layers/base and strip it
 #                          (remove.list, orphans, remove-files.list,
@@ -251,47 +252,71 @@ copy_resolv() {
     cp /etc/resolv.conf "$1/etc/resolv.conf"
 }
 
+# ── Release assets from GitHub ───────────────────────────────────────────────
+# github_asset <name> <repo> <asset>: the latest release's <asset> of <repo>,
+# verified against the sha256 digest GitHub's API publishes and cached in
+# work/<name>/<tag>/, so a re-run only checks the tag. Sets GH_TAG and GH_DIR
+# (the directory holding <asset>).
+github_asset() {
+    local name=$1 repo=$2 asset=$3 json sum auth=()
+    [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+    json=$(curl -fsSL ${auth[@]+"${auth[@]}"} -H 'Accept: application/vnd.github+json' \
+        "https://api.github.com/repos/$repo/releases/latest") \
+        || die "Cannot read $repo's latest release from GitHub's API"
+    GH_TAG=$(printf '%s\n' "$json" | sed -n 's/^  "tag_name": *"\([^"]*\)".*/\1/p' | head -1)
+    # The asset objects list "name" before "digest"; take the digest that
+    # follows our asset's name.
+    sum=$(printf '%s\n' "$json" | awk -v a="$asset" '
+        /"name":/   { hit = index($0, "\"" a "\"") > 0 }
+        /"digest":/ && hit { sub(/.*"sha256:/, ""); sub(/".*/, ""); print; exit }')
+    [ -n "$GH_TAG" ] || die "No tag_name in $repo's latest release"
+    [[ $sum =~ ^[0-9a-f]{64}$ ]] || die "$repo $GH_TAG has no sha256 digest for $asset"
+    GH_DIR="$WORK_DIR/$name/$GH_TAG"
+    if echo "$sum  $GH_DIR/$asset" | sha256sum -c --status 2>/dev/null; then
+        info "$repo $GH_TAG already downloaded"
+        return 0
+    fi
+    info "Downloading $repo $GH_TAG ($asset)"
+    rm -rf "${WORK_DIR:?}/$name"; mkdir -p "$GH_DIR"
+    curl -fsSL -o "$GH_DIR/$asset" \
+        "https://github.com/$repo/releases/download/$GH_TAG/$asset" \
+        || die "$repo $GH_TAG: download of $asset failed"
+    echo "$sum  $GH_DIR/$asset" | sha256sum -c --status \
+        || die "$repo $GH_TAG: $asset does not match its sha256 digest"
+}
+
 # ── Sawmill (the app manager) ────────────────────────────────────────────────
 # install_sawmill <root>: the latest Sawmill release's x86_64 AppImage
 # (github.com/projectlarch/sawmill) at /opt/sawmill/Sawmill.AppImage, its icon in
 # hicolor; the launcher is rootfs-overlay/usr/share/applications/
-# io.sawmill.Store.desktop. Verified against the asset digest GitHub's API
-# publishes; cached in work/sawmill/<tag>/ so a re-run only checks the tag.
+# io.sawmill.Store.desktop.
 SAWMILL_REPO=projectlarch/sawmill
 SAWMILL_ASSET=Sawmill-x86_64.AppImage
 install_sawmill() {
-    local root=$1 json tag sum dir auth=()
-    [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
-    json=$(curl -fsSL ${auth[@]+"${auth[@]}"} -H 'Accept: application/vnd.github+json' \
-        "https://api.github.com/repos/$SAWMILL_REPO/releases/latest") \
-        || die "Cannot read the latest Sawmill release from GitHub's API"
-    tag=$(printf '%s\n' "$json" | sed -n 's/^  "tag_name": *"\([^"]*\)".*/\1/p' | head -1)
-    # The asset objects list "name" before "digest"; take the digest that
-    # follows our asset's name.
-    sum=$(printf '%s\n' "$json" | awk -v a="$SAWMILL_ASSET" '
-        /"name":/   { hit = index($0, "\"" a "\"") > 0 }
-        /"digest":/ && hit { sub(/.*"sha256:/, ""); sub(/".*/, ""); print; exit }')
-    [ -n "$tag" ] || die "No tag_name in Sawmill's latest release"
-    [[ $sum =~ ^[0-9a-f]{64}$ ]] || die "Sawmill $tag has no sha256 digest for $SAWMILL_ASSET"
-    dir="$WORK_DIR/sawmill/$tag"
-    if ! echo "$sum  $dir/$SAWMILL_ASSET" | sha256sum -c --status 2>/dev/null; then
-        info "Downloading Sawmill $tag"
-        rm -rf "$WORK_DIR/sawmill"; mkdir -p "$dir"
-        curl -fsSL -o "$dir/$SAWMILL_ASSET" \
-            "https://github.com/$SAWMILL_REPO/releases/download/$tag/$SAWMILL_ASSET" \
-            || die "Sawmill $tag: download failed"
-        echo "$sum  $dir/$SAWMILL_ASSET" | sha256sum -c --status \
-            || die "Sawmill $tag: $SAWMILL_ASSET does not match its sha256 digest"
-        curl -fsSL -o "$dir/io.sawmill.Store.png" \
-            "https://raw.githubusercontent.com/$SAWMILL_REPO/$tag/client/data/icons/io.sawmill.Store.png" \
-            || die "Sawmill $tag: icon download failed"
-    else
-        info "Sawmill $tag already downloaded"
+    local root=$1
+    github_asset sawmill "$SAWMILL_REPO" "$SAWMILL_ASSET"
+    if [ ! -f "$GH_DIR/io.sawmill.Store.png" ]; then
+        curl -fsSL -o "$GH_DIR/io.sawmill.Store.png" \
+            "https://raw.githubusercontent.com/$SAWMILL_REPO/$GH_TAG/client/data/icons/io.sawmill.Store.png" \
+            || die "Sawmill $GH_TAG: icon download failed"
     fi
-    install -D -m 0755 "$dir/$SAWMILL_ASSET" "$root/opt/sawmill/Sawmill.AppImage"
-    printf '%s\n' "$tag" | install -m 0644 /dev/stdin "$root/opt/sawmill/version"
-    install -D -m 0644 "$dir/io.sawmill.Store.png" \
+    install -D -m 0755 "$GH_DIR/$SAWMILL_ASSET" "$root/opt/sawmill/Sawmill.AppImage"
+    printf '%s\n' "$GH_TAG" | install -m 0644 /dev/stdin "$root/opt/sawmill/version"
+    install -D -m 0644 "$GH_DIR/io.sawmill.Store.png" \
         "$root/usr/share/icons/hicolor/512x512/apps/io.sawmill.Store.png"
+}
+
+# ── Docker Compose (for the rootless Podman socket) ──────────────────────────
+# install_compose <root>: the latest docker/compose release's static
+# linux-x86_64 binary at /usr/bin/docker-compose. It talks to each user's
+# Podman API socket through DOCKER_HOST (rootfs-overlay/etc/environment.d/
+# 60-larch-docker.conf); `docker compose` is podman's `compose`, which runs it.
+COMPOSE_REPO=docker/compose
+COMPOSE_ASSET=docker-compose-linux-x86_64
+install_compose() {
+    local root=$1
+    github_asset docker-compose "$COMPOSE_REPO" "$COMPOSE_ASSET"
+    install -D -m 0755 "$GH_DIR/$COMPOSE_ASSET" "$root/usr/bin/docker-compose"
 }
 
 # ── Out-of-tree kernel modules ───────────────────────────────────────────────
@@ -638,10 +663,11 @@ run_stage 2 "bootstrap — Fedora $FEDORA_RELEASE filesystem into work/rootfs" &
 }
 
 # ── Stage 3: base-overlay ────────────────────────────────────────────────────
-run_stage 3 "base-overlay — merge rootfs-overlay, install Sawmill" && {
+run_stage 3 "base-overlay — merge rootfs-overlay, install Sawmill and docker-compose" && {
     require_rootfs
     copy_overlay "$SYSTEM_DIR/rootfs-overlay" "$ROOTFS_DIR"
     install_sawmill "$ROOTFS_DIR"
+    install_compose "$ROOTFS_DIR"
 }
 
 # ── Stage 4: base-configure ──────────────────────────────────────────────────
