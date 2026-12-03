@@ -180,9 +180,16 @@ umount_chroot_pseudofs() {
 # ── Layer build roots ────────────────────────────────────────────────────────
 # A driver or desktop layer is built in an overlay: lower = the stripped base
 # (work/layers/base), upper = work/layers/<layer>, which becomes
-# <layer>.squashfs. The same options as every overlay larch mounts, plus
-# xino=off: nothing in the upper dir may point into a particular lower layer.
-OVL_BUILD_OPTS="$OVL_OPTS,xino=off"
+# <layer>.squashfs. index/metacopy off as every overlay larch mounts, xino=off
+# (nothing in the upper dir may point into a particular lower layer), and
+# userxattr, so the build also runs in a user namespace (rootless Podman: the
+# only builder larch-os itself has), which can't write trusted.* xattrs. The
+# kernel then refuses redirect_dir=off; nofollow likewise creates no
+# redirects. Whiteouts are the same 0/0 character devices; opaque directories
+# carry user.overlay.opaque, which stage 8 stores in the squashfs as the
+# trusted.overlay.opaque installed systems read (squash_opaque_pseudo). One
+# set of options with or without root, so both builds make the same layers.
+OVL_BUILD_OPTS="index=off,metacopy=off,redirect_dir=nofollow,xino=off,userxattr"
 LAYER_MOUNTS=()
 
 # layer_mount <layer>: its build root at $MERGED_WORK/<layer> (LAYER_ROOT).
@@ -603,6 +610,47 @@ check_layers() {
     info "Layers: no driver layer and desktop change the same file"
 }
 
+# squash_opaque_pseudo <layer-dir> <exclude-file>: mksquashfs pseudo
+# definitions giving each opaque directory of a layer built with userxattr
+# (user.overlay.opaque, OVL_BUILD_OPTS) the trusted.overlay.opaque an
+# installed system's overlay reads. Paths the exclude file drops are skipped
+# (a pseudo definition for a missing path is fatal): matched as mksquashfs
+# -wildcards does, per path component, a match excluding the whole subtree,
+# `*` not matching a leading dot.
+squash_opaque_pseudo() {
+    python3 - "$1" "$2" <<'EOF'
+import fnmatch, os, sys
+root, exclude = sys.argv[1], sys.argv[2]
+pats = [l.strip().split("/") for l in open(exclude)
+        if l.strip() and not l.lstrip().startswith("#")]
+def comp_match(name, pat):
+    if name.startswith(".") and not pat.startswith("."):
+        return False
+    return fnmatch.fnmatchcase(name, pat)
+def excluded(parts):
+    return any(len(p) <= len(parts) and all(comp_match(n, q) for n, q in zip(parts, p))
+               for p in pats)
+for top, dirs, _ in os.walk(root):
+    keep = []
+    for d in dirs:
+        path = os.path.join(top, d)
+        rel = os.path.relpath(path, root)
+        if os.path.islink(path) or excluded(rel.split("/")):
+            continue
+        keep.append(d)
+        try:
+            opaque = os.getxattr(path, "user.overlay.opaque", follow_symlinks=False)
+        except OSError:
+            continue
+        if opaque != b"y":
+            continue
+        if any(c.isspace() or c in "\"'\\" for c in rel):
+            sys.exit(f"ERROR: opaque directory /{rel}: a name mksquashfs pseudo files can't carry")
+        print(f"{rel} x trusted.overlay.opaque=y")
+    dirs[:] = keep
+EOF
+}
+
 # check_stack <desktop>: the desktop over every driver layer over the base,
 # mounted as an installed system would: every library still resolves, and
 # the module index knows every driver layer's modules.
@@ -773,13 +821,21 @@ run_stage 8 "make-squashfs — base.squashfs, one per driver layer and desktop" 
         rm -f "$out"
         info "[$l] mksquashfs (version $LARCH_VERSION)"
         # config/squashfs.exclude: build leftovers, /boot and the package
-        # databases (see the file). The build overlay's own bookkeeping
-        # xattrs stay out; its whiteouts (0/0 character devices) and opaque
-        # directories (trusted.overlay.opaque) are the layer's deletions.
+        # databases (see the file). The build overlay's xattrs (user.overlay.*,
+        # OVL_BUILD_OPTS; trusted.overlay.* bookkeeping of an older build)
+        # stay out; its whiteouts (0/0 character devices) and opaque
+        # directories — stored as trusted.overlay.opaque — are the layer's
+        # deletions.
+        pseudo="$WORK_DIR/lists/$l.opaque"
+        mkdir -p "$WORK_DIR/lists"
+        squash_opaque_pseudo "$LAYERS_WORK/$l" "$SYSTEM_DIR/config/squashfs.exclude" > "$pseudo" \
+            || die "[$l] Cannot list the layer's opaque directories"
+        [ "$l" = base ] || info "[$l] $(wc -l < "$pseudo") opaque director(y/ies)"
         mksquashfs "$LAYERS_WORK/$l" "$out" \
             -comp zstd -Xcompression-level 19 -no-progress -noappend \
             -wildcards -ef "$SYSTEM_DIR/config/squashfs.exclude" \
-            -xattrs-exclude '^trusted\.overlay\.(origin|impure|nlink|upper|uuid|metacopy|redirect|protattr)$'
+            -pf "$pseudo" \
+            -xattrs-exclude '^(user\.overlay\.|trusted\.overlay\.(origin|impure|nlink|upper|uuid|metacopy|redirect|protattr)$)'
         info "[$l] $(basename "$out"): $(du -sh "$out" | cut -f1)"
     done
 }
