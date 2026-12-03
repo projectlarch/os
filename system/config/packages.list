@@ -151,7 +151,10 @@ bluez
 # Driverless (IPP Everywhere/AirPrint) via cups-filters, Gutenprint for older
 # printers; cups-pk-helper for GNOME Settings' Printers panel, avahi/nss-mdns
 # for discovery, ipp-usb for IPP-over-USB, system-config-printer-libs for the
-# D-Bus service GNOME Settings uses when adding a printer.
+# D-Bus service GNOME Settings uses when adding a printer. cups-browsed: a
+# local queue for each network printer DNS-SD finds (Chromium-based browsers
+# list only added queues, not printers CUPS merely discovered); configured by
+# rootfs-overlay/usr/lib/larch/cups-browsed.conf (DNS-SD only).
 cups
 cups-filters
 gutenprint-cups
@@ -160,6 +163,7 @@ avahi
 nss-mdns
 ipp-usb
 system-config-printer-libs
+cups-browsed
 
 # ── Fonts ────────────────────────────────────────────────────────────────────
 google-noto-sans-vf-fonts

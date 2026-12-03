@@ -121,3 +121,8 @@
 /var/log/*.log
 /root/.bash_history
 /home/*/.bash_history
+
+# ── cups-browsed ─────────────────────────────────────────────────────────────
+# Fedora's config (discovery off); larch's is /usr/lib/larch/cups-browsed.conf,
+# read with -c (rootfs-overlay/etc/systemd/system/cups-browsed.service.d/).
+/etc/cups/cups-browsed.conf
