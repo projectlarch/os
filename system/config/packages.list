@@ -80,6 +80,13 @@ libglvnd-glx
 mesa-libGL
 libglvnd-gles
 mesa-libGLU
+libxkbcommon-x11
+xcb-util-wm
+xcb-util-image
+xcb-util-keysyms
+xcb-util-renderutil
+xcb-util-cursor
+libXScrnSaver
 xorg-x11-server-Xwayland
 
 # ── Boot splash (OEM/firmware logo via BGRT) ─────────────────────────────────
