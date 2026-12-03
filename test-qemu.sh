@@ -15,8 +15,8 @@
 # QEMU comes from the host packages (`sudo make install-deps`: qemu-system-x86,
 # qemu-utils, ovmf) or, where there is no package manager (e.g. on larch-os
 # itself), from a QEMU AppImage. The AppImage is used when QEMU_APPIMAGE is set,
-# or auto-detected as ~/Applications/*QEMU*.AppImage when qemu-system-x86_64
-# isn't on PATH:
+# or auto-detected as ~/Applications/*QEMU*.AppImage or QEMU installed by
+# Sawmill when qemu-system-x86_64 isn't on PATH (tools/qemu-lib.sh):
 #   ./test-qemu.sh
 #   QEMU_APPIMAGE=~/Applications/QEMU-git-x86_64.AppImage ./test-qemu.sh
 #
@@ -56,21 +56,8 @@ if [[ "$LOCAL" -eq 1 ]]; then
     echo "Serving $LOCAL_DIR to the guest as http://10.0.2.2:$LOCAL_PORT"
 fi
 
-if [[ -z "${QEMU_APPIMAGE:-}" ]]; then
-    qemu_path=$(command -v qemu-system-x86_64 || true)
-    if [[ -n "$qemu_path" ]]; then
-        # A qemu-system-x86_64 symlinked to the AppImage (e.g. in ~/.local/bin)
-        # brings no qemu-img or OVMF.fd with it — treat it as the AppImage.
-        qemu_path=$(readlink -f "$qemu_path")
-        [[ "$qemu_path" != *.AppImage ]] || QEMU_APPIMAGE=$qemu_path
-    else
-        QEMU_APPIMAGE=$(compgen -G "$HOME/Applications/*QEMU*.AppImage" | head -n1 || true)
-        [[ -n "$QEMU_APPIMAGE" ]] || {
-            echo "No qemu-system-x86_64 on PATH and no ~/Applications/*QEMU*.AppImage" >&2
-            exit 1
-        }
-    fi
-fi
+. tools/qemu-lib.sh
+qemu_detect
 
 if [[ -n "${QEMU_APPIMAGE:-}" ]]; then
     # The AppImage's AppRun execs the bundled binary named as its first argument.
@@ -87,8 +74,7 @@ if [[ -n "${QEMU_APPIMAGE:-}" ]]; then
     fw_code=work/edk2-x86_64-code.fd
     fw_vars=work/edk2-x86_64-vars.fd
     if [[ ! -s "$fw_code" || "$QEMU_APPIMAGE" -nt "$fw_code" ]]; then
-        "$QEMU_APPIMAGE" sh -c 'cat "$APPDIR/share/qemu/edk2-x86_64-code.fd"' > "$fw_code.tmp"
-        mv "$fw_code.tmp" "$fw_code"
+        qemu_appimage_uefi "$fw_code"
     fi
     # edk2's 4 MiB flash layout: 0x37C000 code + 0x84000 vars.
     [[ -f "$fw_vars" ]] || truncate -s 540672 "$fw_vars"

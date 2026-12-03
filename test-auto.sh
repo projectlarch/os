@@ -67,20 +67,12 @@ for ((i = ${from:-0}; i > to; i--)); do MOVES="$MOVES up"; done
 mkdir -p "$V"
 
 # ── QEMU (same detection as test-qemu.sh) ────────────────────────────────────
-if [[ -z "${QEMU_APPIMAGE:-}" ]]; then
-    qemu_path=$(command -v qemu-system-x86_64 || true)
-    if [[ -n "$qemu_path" ]]; then
-        qemu_path=$(readlink -f "$qemu_path")
-        [[ "$qemu_path" != *.AppImage ]] || QEMU_APPIMAGE=$qemu_path
-    else
-        QEMU_APPIMAGE=$(compgen -G "$HOME/Applications/*QEMU*.AppImage" | head -n1 || true)
-        [[ -n "$QEMU_APPIMAGE" ]] || { echo "No qemu-system-x86_64 on PATH and no ~/Applications/*QEMU*.AppImage" >&2; exit 1; }
-    fi
-fi
+. tools/qemu-lib.sh
+qemu_detect
 if [[ -n "${QEMU_APPIMAGE:-}" ]]; then
     qemu_system=("$QEMU_APPIMAGE" qemu-system-x86_64)
     qemu_img=("$QEMU_APPIMAGE" qemu-img)
-    "$QEMU_APPIMAGE" sh -c 'cat "$APPDIR/share/qemu/edk2-x86_64-code.fd"' > "$V/code.fd"
+    qemu_appimage_uefi "$V/code.fd"
     : > "$V/vars.fd"; truncate -s 540672 "$V/vars.fd"     # fresh, blank NVRAM each run
     firmware=(-drive "if=pflash,format=raw,unit=0,readonly=on,file=$V/code.fd"
               -drive "if=pflash,format=raw,unit=1,file=$V/vars.fd")

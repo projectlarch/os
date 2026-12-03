@@ -56,6 +56,7 @@ When implementing features, default to the most minimal, opinionated, immutable 
 ```
 docker-build.sh, docker-entrypoint.sh, Dockerfile, Makefile, test-qemu.sh, test-auto.sh
 tools/qmp.py            QMP client for test-auto.sh (keystrokes, screenshots)
+tools/qemu-lib.sh       QEMU (host packages or an AppImage) and its UEFI firmware, for test-qemu.sh/test-auto.sh
 shared/
   build-lib.sh          initramfs assembly: busybox tree, kmod, module sets, firmware, tools, packing
   lib/{ui,hw,net,release,conf,account}.sh   runtime libs in every initramfs, at /usr/lib/larch/
@@ -144,7 +145,7 @@ LARCH_DRIVERS=nvidia ./test-qemu.sh --local   # install these driver layers ("no
 
 `test-qemu.sh` adds a USB keyboard: OVMF ignores QEMU's PS/2 keyboard, so only with it does holding Space reach systemd-boot's hidden menu (Manage LARCH). The same goes for QMP `send-key` (it reaches the newest keyboard). Busybox `od -j` doesn't skip on efivarfs files — read the whole variable.
 
-QEMU comes from host packages (`sudo make install-deps`) or a QEMU AppImage (`$QEMU_APPIMAGE`, a `qemu-system-x86_64` symlinked to one, or `~/Applications/*QEMU*.AppImage`; edk2's UEFI code is copied to `work/` and mapped as pflash). Extra args go to qemu. On real hardware the same override is the kernel argument `larch.source=<url>` (press `e` in GRUB / systemd-boot).
+QEMU comes from host packages (`sudo make install-deps`) or a QEMU AppImage (`tools/qemu-lib.sh`: `$QEMU_APPIMAGE`, a `qemu-system-x86_64` symlinked to one, `~/Applications/*QEMU*.AppImage`, or QEMU installed by Sawmill — `~/.local/share/sawmill/github.com/*/*QEMU*/app.AppImage`; edk2's UEFI code — `share/qemu/edk2-x86_64-code.fd` or pkgforge-dev's `share/edk2/x64/OVMF_CODE.4m.fd` — is taken out with the runtime's `--appimage-extract` and mapped as pflash; `DISABLE_AUTO_UPDATES=1` keeps pkgforge-dev's self-updater from opening a dialog at every run). Extra args go to qemu. On real hardware the same override is the kernel argument `larch.source=<url>` (press `e` in GRUB / systemd-boot).
 
 ## Architecture
 
