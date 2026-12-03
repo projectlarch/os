@@ -73,6 +73,20 @@ systemctl set-default graphical.target
 systemctl disable systemd-oomd.service systemd-oomd.socket 2>/dev/null || true
 systemctl mask systemd-oomd.service systemd-oomd.socket
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber 2>/dev/null || true
+# Podman's user unit: when a user's systemd starts (their first login), it
+# starts every container of theirs with restart policy always/unless-stopped
+# (`podman start --all --filter should-start-on-boot=true`), and stops them when
+# it ends (last logout). Quadlets in ~/.config/containers/systemd work too
+# (podman-user-generator).
+# podman.socket: each user's Docker-compatible API socket
+# ($XDG_RUNTIME_DIR/podman/podman.sock, `podman system service` started on
+# demand) for docker-compose & co.; DOCKER_HOST points at it
+# (rootfs-overlay: etc/environment.d/60-larch-docker.conf, etc/profile.d/larch-docker.sh).
+systemctl --global enable podman-restart.service podman.socket
+[ -L /etc/systemd/user/default.target.wants/podman-restart.service ] \
+    || { echo "ERROR: podman-restart.service not enabled for users" >&2; exit 1; }
+[ -L /etc/systemd/user/sockets.target.wants/podman.socket ] \
+    || { echo "ERROR: podman.socket not enabled for users" >&2; exit 1; }
 
 # ── Boot splash (Plymouth + firmware BGRT logo) ──────────────────────────────
 log "Configuring Plymouth boot splash (bgrt theme)"

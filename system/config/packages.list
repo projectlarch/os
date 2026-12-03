@@ -106,6 +106,21 @@ xdg-user-dirs
 fuse-libs
 fuse3
 
+# ── Rootless containers (Podman) ─────────────────────────────────────────────
+# Run by each user in their own subuid range (newuidmap/newgidmap from
+# shadow-utils); storage in ~/.local/share/containers, never rootful.
+# podman pulls conmon, catatonit, containers-common(-extra), netavark (+
+# aardvark-dns, nftables); its weak/virtual picks are named: crun (the OCI
+# runtime — dnf could otherwise pick runc) and passt (pasta, the rootless
+# network). No fuse-overlayfs: the kernel's overlayfs works rootless.
+# setup-chroot.sh enables the user unit podman-restart.service for everyone.
+# rootfs-overlay/usr/bin/docker links `docker` to podman (Fedora's podman-docker
+# is a wrapper script that prints a notice at every run, plus a rootful
+# /run/docker.sock link).
+podman
+crun
+passt
+
 # ── Audio ────────────────────────────────────────────────────────────────────
 pipewire
 pipewire-pulseaudio
