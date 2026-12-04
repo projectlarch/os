@@ -26,6 +26,18 @@
 # packages or a QEMU AppImage). KVM is required.
 
 set -euo pipefail
+
+# Keep the computer awake while this runs: desktops suspend after a while
+# without keyboard or mouse input (GNOME: 15 minutes on AC), which freezes the
+# build or the VM until someone wakes it. Re-run under a logind sleep lock
+# (systemd-inhibit --list shows it) where logind grants one; elsewhere (CI,
+# containers, no logind) just run.
+if [ -z "${LARCH_SLEEP_LOCK:-}" ] && command -v systemd-inhibit >/dev/null 2>&1 \
+    && systemd-inhibit --what=sleep --mode=block true >/dev/null 2>&1; then
+    LARCH_SLEEP_LOCK=1 exec systemd-inhibit --what=sleep --mode=block \
+        --who="larch-os ${0##*/}" --why="Building or testing larch-os" \
+        "$(readlink -f "$0")" "$@"
+fi
 cd "$(dirname "$(readlink -f "$0")")"
 ROOT=$PWD
 

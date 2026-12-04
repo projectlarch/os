@@ -110,6 +110,8 @@ installer/
 make all | system | installer | clean | test-qemu | test-qemu-local
 ```
 
+`docker-build.sh` and `test-auto.sh` hold a logind sleep lock while they run (`systemd-inhibit --what=sleep --mode=block`, re-exec'd under it where logind grants one — not on CI): GNOME suspends after 15 minutes without input, which froze a build or the test VM until someone woke the computer.
+
 `LARCH_VERSION` (CI sets the tag) is stamped into the image as `/usr/lib/larch/version`, copied to `LARCHSYS:/version` on install/update and shown by the updater; local builds get `dev-<timestamp>`.
 
 ### Incremental rebuild shortcuts
