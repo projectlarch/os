@@ -1,15 +1,3 @@
-# larch-os BASE package list — what every desktop image has
-# Lines starting with # are comments; blank lines are ignored.
-# Installed by system/build.sh (stage 4) with the builder's dnf into the base
-# rootfs: weak dependencies (Recommends) are never installed and docs never
-# extracted, so everything the image needs is listed here. The out-of-tree
-# kernel modules and their userspace are in akmods.list; desktop environments
-# add their own packages in system/desktops/<desktop>/packages.list.
-
-# ── Release identity & kernel ────────────────────────────────────────────────
-# generic-release/-logos: Fedora's trademark guidelines want derivatives
-# unbranded. kernel-modules-extra: the less common drivers (the installer and
-# updater carry every disk and network driver the kernel has).
 generic-release
 generic-logos
 kernel-core
@@ -17,13 +5,8 @@ kernel-modules
 kernel-modules-core
 kernel-modules-extra
 
-# ── Base system ──────────────────────────────────────────────────────────────
 systemd
 systemd-udev
-# pam_systemd: registers logins with logind, which starts the user's systemd
-# and session bus. Without it GDM's greeter has no bus ("Unable to run session
-# message bus") and the screen stays black. Fedora's PAM stack loads it with
-# "-session", so its absence is otherwise silent.
 systemd-pam
 dbus-broker
 bash
@@ -45,9 +28,6 @@ less
 file
 which
 kmod
-# Compressed swap in RAM (/dev/zram0) — the only swap. Configured by
-# rootfs-overlay/etc/systemd/zram-generator.conf (zram-generator-defaults,
-# Fedora's own config, is a weak dependency and not installed).
 zram-generator
 pciutils
 usbutils
@@ -56,25 +36,18 @@ nano
 curl
 ca-certificates
 openssl
-# passwd, useradd, newuidmap/newgidmap (rootless containers)
 shadow-utils
 authselect
-# Dictionary for libpwquality — without it GNOME Settings rejects every password
 cracklib-dicts
 libpwquality
-# Every locale, precompiled (selectable in GNOME Settings)
 glibc-all-langpacks
 tzdata
 
-# ── Graphics / Wayland ───────────────────────────────────────────────────────
 mesa-dri-drivers
 mesa-vulkan-drivers
 mesa-libEGL
 mesa-libgbm
 libglvnd-egl
-# OpenGL for AppImage apps (they use the host's GL): libOpenGL.so.0 (GLVND's
-# OpenGL dispatch, e.g. Luanti), libGL.so.1 + Mesa's GLX vendor (X11/Xwayland GL apps),
-# libGLESv2/libGLESv1_CM (OpenGL ES over EGL: SDL/Godot/Qt apps), libGLU.so.1 (older games)
 libglvnd-opengl
 libglvnd-glx
 mesa-libGL
@@ -89,72 +62,39 @@ xcb-util-cursor
 libXScrnSaver
 xorg-x11-server-Xwayland
 
-# ── Boot splash (OEM/firmware logo via BGRT) ─────────────────────────────────
 plymouth
 plymouth-scripts
 plymouth-theme-spinner
 
-# ── Portals (file chooser, screen sharing, … for AppImage apps) ──────────────
 xdg-desktop-portal
 xdg-utils
 xdg-user-dirs
 
-# ── AppImage (libfuse.so.2 + setuid fusermount3) ─────────────────────────────
-# libfuse.so.2 mounts by exec'ing `fusermount`; rootfs-overlay/usr/bin/fusermount
-# links it to fuse3's setuid fusermount3 (same protocol), as Debian's fuse3 does,
-# instead of a second setuid helper from Fedora's fuse package.
 fuse-libs
 fuse3
 
-# ── Rootless containers (Podman) ─────────────────────────────────────────────
-# Run by each user in their own subuid range (newuidmap/newgidmap from
-# shadow-utils); storage in ~/.local/share/containers, never rootful.
-# podman pulls conmon, catatonit, containers-common(-extra), netavark (+
-# aardvark-dns, nftables); its weak/virtual picks are named: crun (the OCI
-# runtime — dnf could otherwise pick runc) and passt (pasta, the rootless
-# network). No fuse-overlayfs: the kernel's overlayfs works rootless.
-# setup-chroot.sh enables the user unit podman-restart.service for everyone.
-# rootfs-overlay/usr/bin/docker links `docker` to podman (Fedora's podman-docker
-# is a wrapper script that prints a notice at every run, plus a rootful
-# /run/docker.sock link).
 podman
 crun
 passt
 
-# ── Audio ────────────────────────────────────────────────────────────────────
 pipewire
 pipewire-pulseaudio
 pipewire-alsa
 wireplumber
 
-# ── Networking ───────────────────────────────────────────────────────────────
 NetworkManager
 NetworkManager-wifi
+NetworkManager-strongswan
 wpa_supplicant
 iw
 
-# ── Git ──────────────────────────────────────────────────────────────────────
-# git-core: the git CLI without Perl/Python helpers (the `git` package pulls
-# ~70 more, Perl included). It requires openssh-clients, so ssh/scp/sftp/
-# ssh-agent ship too — client only: no sshd (99-larch-ssh.rules).
 git-core
 
-# ── Time (chrony: Fedora's NTP client; timedated finds it for GNOME's
-#    "Automatic Date & Time") and location (GNOME's automatic time zone) ──────
 chrony
 geoclue2
 
-# ── Bluetooth ────────────────────────────────────────────────────────────────
 bluez
 
-# ── Printing ─────────────────────────────────────────────────────────────────
-# Driverless (IPP Everywhere/AirPrint) via cups-filters, Gutenprint for older
-# printers; cups-pk-helper for GNOME Settings' Printers panel, avahi/nss-mdns
-# for discovery, ipp-usb for IPP-over-USB, system-config-printer-libs for the
-# D-Bus service GNOME Settings uses when adding a printer. cups-browsed: a
-# local queue for each network printer DNS-SD finds (Chromium-based browsers
-# list only added queues, not printers CUPS merely discovered); configured by
-# rootfs-overlay/usr/lib/larch/cups-browsed.conf (DNS-SD only).
 cups
 cups-filters
 gutenprint-cups
@@ -165,7 +105,6 @@ ipp-usb
 system-config-printer-libs
 cups-browsed
 
-# ── Fonts ────────────────────────────────────────────────────────────────────
 google-noto-sans-vf-fonts
 google-noto-serif-vf-fonts
 google-noto-sans-mono-vf-fonts
@@ -176,21 +115,12 @@ liberation-sans-fonts
 liberation-serif-fonts
 liberation-mono-fonts
 
-# ── Initramfs build dependencies ─────────────────────────────────────────────
-# The installer, updater and sys initramfs are assembled from this rootfs
-# (shared/build-lib.sh): busybox (static), dialog, mkfs.fat (dosfstools),
-# mkfs.ext4 and e2fsck (e2fsprogs), sfdisk/wipefs (util-linux), kmod, curl and
-# wpa_supplicant (above). busybox also gives the image commands no package
-# provides (clear, vi, unzip, …: BUSYBOX_LINKS in setup-chroot.sh). systemd-boot-unsigned: stage 11 publishes its
-# systemd-bootx64.efi as the release file BOOTX64.EFI (remove.list drops it
-# from the images).
 busybox
 dialog
 dosfstools
 e2fsprogs
 systemd-boot-unsigned
 
-# ── Firmware ─────────────────────────────────────────────────────────────────
 linux-firmware
 amd-gpu-firmware
 intel-gpu-firmware
@@ -203,7 +133,5 @@ mt7xxx-firmware
 alsa-sof-firmware
 cirrus-audio-firmware
 
-# ── GPU switching / NVIDIA suspend helpers ───────────────────────────────────
-# switcheroo-control: GNOME Settings' "Graphics" row; kbd: chvt for nvidia-sleep.sh
 switcheroo-control
 kbd
