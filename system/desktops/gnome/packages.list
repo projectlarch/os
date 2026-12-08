@@ -8,6 +8,7 @@ gdm
 gnome-session
 gnome-settings-daemon
 gnome-control-center
+NetworkManager-strongswan-gnome
 # No gnome-keyring: GNOME 51's secret service is oo7 (oo7-daemon, pulled in by
 # gnome-shell; pam_oo7 unlocks it at login). gnome-keyring's PAM module only
 # logged "gkr-pam: unable to locate daemon control file" at every login.
