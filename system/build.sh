@@ -789,11 +789,17 @@ run_stage 8 "make-squashfs — base.squashfs, one per driver layer and desktop" 
     printf '%s\n' "$LARCH_VERSION" > "$base/usr/lib/larch/version"
     printf '%s\n' "$LARCH_VERSION" > "$base/usr/lib/larch/layers/base"
     # os-release carries the release too (GNOME Settings → About shows
-    # PRETTY_NAME): tag v0.7.2 → "Larch 0.7.2". /etc/os-release is a
-    # symlink to it. Rewritten from rootfs-overlay's template every run.
+    # PRETTY_NAME): tag v0.7.2 → "Larch 0.7.2". The template is
+    # rootfs-overlay/usr/lib/os-release; /etc/os-release is generic-release's
+    # symlink to it. Only the base carries it: a copy in a driver or desktop
+    # layer (sync_overlay copies the template up once the base's is stamped,
+    # and one at /etc replaced the symlink — v0.15.0 showed "Larch dev")
+    # would hide the stamped one, so it is removed from their upper dirs.
     osrel="$base/usr/lib/os-release"
     ver=${LARCH_VERSION#v}
-    [ -L "$base/etc/os-release" ] || cp -f "$base/etc/os-release" "$osrel"
+    for l in $DRIVERS $DESKTOPS; do
+        rm -f "$LAYERS_WORK/$l/etc/os-release" "$LAYERS_WORK/$l/usr/lib/os-release"
+    done
     sed -i -e "s/^VERSION=.*/VERSION=\"$ver\"/" \
            -e "s/^VERSION_ID=.*/VERSION_ID=$ver/" \
            -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Larch $ver\"/" \
