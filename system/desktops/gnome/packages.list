@@ -15,6 +15,18 @@ adwaita-icon-theme
 adwaita-sans-fonts
 adwaita-mono-fonts
 nautilus
+# Image thumbnails in Nautilus (and the file chooser): GNOME's thumbnailers
+# are files in /usr/share/thumbnailers, and glycin-thumbnailer ships the ones
+# for images (PNG, JPEG, GIF, WebP, TIFF, SVG, HEIF, JPEG XL). It is only a weak
+# dependency of Nautilus, so without it every file shows its generic icon.
+glycin-thumbnailer
+# Video thumbnails and audio album art (gst-video-/gst-audio-thumbnailer), with
+# the GStreamer plugins already in the image (base + good: VP8/VP9, Theora, and
+# the MP4/MKV/WebM/Ogg containers) plus dav1d for AV1. No H.264/H.265: Fedora
+# has no H.265 decoder, and OpenH264 is only patent-licensed when downloaded
+# from Cisco, not redistributed in an image.
+gst-thumbnailers
+gstreamer1-plugin-dav1d
 # No terminal: the app manager is Sawmill (AppImages, base image: /opt/sawmill).
 gvfs
 gvfs-fuse
