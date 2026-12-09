@@ -96,6 +96,7 @@ geoclue2
 bluez
 
 cups
+cups-ipptool
 cups-filters
 gutenprint-cups
 cups-pk-helper
