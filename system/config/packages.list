@@ -17,6 +17,7 @@ findutils
 grep
 sed
 gawk
+jq
 tar
 gzip
 bzip2
