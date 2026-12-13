@@ -63,6 +63,12 @@ xcb-util-cursor
 libXScrnSaver
 xorg-x11-server-Xwayland
 
+mesa-va-drivers-freeworld
+intel-media-driver
+libva-intel-driver
+ffmpeg-libs
+fdk-aac
+
 plymouth
 plymouth-scripts
 plymouth-theme-spinner
@@ -82,6 +88,7 @@ pipewire
 pipewire-pulseaudio
 pipewire-alsa
 wireplumber
+pipewire-codec-aptx
 
 NetworkManager
 NetworkManager-wifi

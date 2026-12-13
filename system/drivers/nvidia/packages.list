@@ -1,0 +1,4 @@
+# The NVIDIA layer's packages, installed after its kmod (akmods.list).
+# VA-API on NVDEC (nvidia_drv_video.so): hardware video decoding for apps that
+# use VA-API, such as Firefox; the base has the Intel and Mesa VA-API drivers.
+libva-nvidia-driver

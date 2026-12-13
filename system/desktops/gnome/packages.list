@@ -23,11 +23,11 @@ nautilus
 glycin-thumbnailer
 # Video thumbnails and audio album art (gst-video-/gst-audio-thumbnailer), with
 # the GStreamer plugins already in the image (base + good: VP8/VP9, Theora, and
-# the MP4/MKV/WebM/Ogg containers) plus dav1d for AV1. No H.264/H.265: Fedora
-# has no H.265 decoder, and OpenH264 is only patent-licensed when downloaded
-# from Cisco, not redistributed in an image.
+# the MP4/MKV/WebM/Ogg containers), dav1d for AV1, and libav for H.264, H.265,
+# AAC and the rest of FFmpeg's decoders (the base's RPM Fusion ffmpeg-libs).
 gst-thumbnailers
 gstreamer1-plugin-dav1d
+gstreamer1-plugin-libav
 # No terminal: the app manager is Sawmill (AppImages, base image: /opt/sawmill).
 gvfs
 gvfs-fuse
@@ -37,10 +37,14 @@ gvfs-gphoto2
 gvfs-afc
 gvfs-nfs
 # Screen casting to Miracast/Chromecast receivers: a standalone app (no panel
-# in Settings, so its launcher is in launcher.list). It needs an H.264 encoder,
-# which Fedora's package doesn't pull in: x264enc from RPM Fusion's -ugly.
+# in Settings, so its launcher is in launcher.list). Fedora's package requires
+# none of the GStreamer elements its stream needs: x264enc (RPM Fusion's -ugly),
+# and from -bad-free fdkaacenc (with the base's fdk-aac), mpegtsmux,
+# intervideosink/-src and h264parse. Without them it reports missing codecs or
+# crashes when a receiver connects.
 gnome-network-displays
 gstreamer1-plugins-ugly
+gstreamer1-plugins-bad-free
 # No image viewer / PDF viewer / text editor in the core image — the core
 # desktop is Nautilus + Sawmill only. Users get viewers, editors etc. as
 # AppImages from Sawmill.
