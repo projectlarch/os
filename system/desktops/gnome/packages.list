@@ -36,6 +36,11 @@ gvfs-mtp
 gvfs-gphoto2
 gvfs-afc
 gvfs-nfs
+# Screen casting to Miracast/Chromecast receivers: a standalone app (no panel
+# in Settings, so its launcher is in launcher.list). It needs an H.264 encoder,
+# which Fedora's package doesn't pull in: x264enc from RPM Fusion's -ugly.
+gnome-network-displays
+gstreamer1-plugins-ugly
 # No image viewer / PDF viewer / text editor in the core image — the core
 # desktop is Nautilus + Sawmill only. Users get viewers, editors etc. as
 # AppImages from Sawmill.
