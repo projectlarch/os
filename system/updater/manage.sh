@@ -37,8 +37,11 @@ img_open() {
     TARGET_HOME=$(part_on_disk "$TARGET_DISK" LARCHHOME) \
         || { note "Users" "  No LARCHHOME partition on /dev/$TARGET_DISK."; return 1; }
     conf_mount || return 1
-    if ! _sys=$(sys_dir "$SYS_MNT") || ! mount_layers "$_sys" "$IMG_LAYERS" "$IMG_MNT"; then
-        note "Users" "  Could not mount the installed system (its layers on LARCHSYS)."
+    # Layered (v0.19.1 itself) or, after its update, a single image.
+    if ! _sys=$(sys_dir "$SYS_MNT") \
+        || { if [ -s "$_sys/$SYS_IMAGE" ]; then mount_system "$_sys" "$IMG_MNT"
+             else mount_layers "$_sys" "$IMG_LAYERS" "$IMG_MNT"; fi; }; then
+        note "Users" "  Could not mount the installed system on LARCHSYS."
         conf_umount; return 1
     fi
     IMG_OPEN=1
