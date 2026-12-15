@@ -35,8 +35,8 @@ networking, no package manager to fiddle with, no options to get lost in.
 ## What you get
 
 - A read-only OS image (SquashFS) — system files can't be modified and reset on reboot.
-- Your choice of desktop — GNOME Shell on Wayland (with Files and Sawmill) today, more to
-  come — switchable later from the updater.
+- GNOME Shell on Wayland, with Files and Sawmill.
+- NVIDIA's driver built in, alongside the open Intel and AMD drivers.
 - Sawmill, the app manager: install and update AppImages from GitHub, GitLab and Codeberg.
 - A persistent home directory on its own partition.
 - A locked-down, zero-decision setup: user accounts managed only from the boot menu, DHCP networking, no root login,
@@ -98,7 +98,7 @@ larger is plenty.
    | **Full name** | Your display name; the username is derived from it (`Jane Doe` → `janedoe`) |
    | **Password** | Password for your single user account |
    | **Wi-Fi network** | Only if no network cable is plugged in; the Wi-Fi password is not stored |
-   | **Desktop & version** | e.g. `larch-gnome-v0.1.5`, `larch-cosmic-v0.1.5`, `larch-gnome-v0.1.4` — the newest GNOME release is preselected |
+   | **Version** | e.g. `larch-v0.1.5`, `larch-v0.1.4` — the newest release is preselected |
    | **Target disk** | The disk to install onto — **this disk is wiped** |
 
    The computer's name is derived too: `<username>-<brand>-<device type>`, e.g.
@@ -146,15 +146,9 @@ This is by design: it makes the system predictable and very hard to break.
 
 Hold a key (e.g. Space) while the computer starts to show the boot menu, pick
 **Manage LARCH**, then **Update LARCH**. The updater gets online (cable, or it asks for a Wi-Fi network) and lists the last five Larch OS
-releases for every desktop — `larch-gnome-v0.1.5`, `larch-cosmic-v0.1.5`,
-`larch-gnome-v0.1.4`, … — and installs the one you choose: the new system is downloaded
+releases — `larch-v0.1.5`, `larch-v0.1.4`, … — and installs the one you choose: the new system is downloaded
 and verified first, then swapped in. Your settings, apps and `/home` are kept, and the disk
 is not repartitioned.
-
-**Switching desktop** works the same way: pick an entry with another desktop. Only the
-system files are replaced: the user accounts, every system setting and your files in `/home`
-stay as they are. If the new desktop misbehaves, **Reset LARCH OS** (below) returns the
-system settings to how they were right after installation.
 
 If an update is interrupted, the system may not start until you pick **Manage LARCH →
 Update LARCH** again and finish it. Keep backups anyway: the update format is still young.
@@ -193,7 +187,7 @@ larch-os is built reproducibly inside a privileged Docker container — no host 
 tools required beyond Docker. There are two builds, in their own directories:
 
 ```bash
-./docker-build.sh system      # system/    → output/system/ (sys-<desktop>.squashfs per desktop, vmlinuz, sys.initramfs, updater.initramfs, SHA256SUMS)
+./docker-build.sh system      # system/    → output/system/ (system.squashfs, vmlinuz, sys.initramfs, updater.initramfs, SHA256SUMS)
 ./docker-build.sh installer   # installer/ → output/larch-installer.iso
 ./test-qemu.sh --local        # try the installer in QEMU, installing the local system build
 ```

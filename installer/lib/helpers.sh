@@ -6,7 +6,7 @@
 # network driver and its firmware) and systemd-boot — and room for a second
 # copy of each, since an update copies the new files beside the old ones.
 EFI_PART_SIZE="1GiB"
-# LARCHSYS (ext4) holds sys/, the OS root's squashfs layers — and the next
+# LARCHSYS (ext4) holds sys/, the OS root's squashfs image — and the next
 # release's files while an update downloads them.
 SYS_PART_SIZE="4GiB"
 # LARCHCONF holds /etc's account overlay, /etc's per-machine files and

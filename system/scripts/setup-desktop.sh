@@ -1,8 +1,8 @@
 #!/bin/bash
-# scripts/setup-desktop.sh — runs INSIDE a desktop's copy of the base rootfs
-# Called by system/build.sh (stage 7) as:
-#   chroot work/merged/<desktop> /setup-desktop.sh   (the desktop layer's build root)
-# after the builder's dnf installed system/desktops/<desktop>/packages.list,
+# scripts/setup-desktop.sh — runs INSIDE the image's build root (work/image)
+# Called by system/build.sh (stage 5) as:
+#   chroot work/image /setup-desktop.sh
+# after the builder's dnf installed system/desktop/packages.list,
 # with the desktop's setup.sh (if any) as /desktop-setup.sh.
 
 set -euo pipefail

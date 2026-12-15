@@ -3,24 +3,23 @@
 #
 # Bundled into installer.initramfs as /usr/sbin/larch-install and run by its
 # init (installer/initramfs/init). The installer ISO carries no system files:
-# this downloads the Larch OS release and desktop the user picks
+# this downloads the Larch OS release the user picks
 # (shared/lib/release.sh) and installs it. Flow:
 #
 #   1. Load the bundled storage/network/input drivers (shared/lib/hw.sh).
 #   2. Ask the full name and password (the username is derived from the full
 #      name, the hostname as <username>-<brand>-<device type>).
-#   3. Get online (wired DHCP, else Wi-Fi) and list the releases, one entry per
-#      desktop (larch-gnome-v0.1.5, larch-cosmic-v0.1.5, …), to pick from —
-#      before any disk is touched, so no network means nothing is erased.
+#   3. Get online (wired DHCP, else Wi-Fi) and list the releases
+#      (larch-v0.1.5, …) to pick from — before any disk is touched, so no
+#      network means nothing is erased.
 #   4. Ask the target disk and confirm, then wipe it and create four GPT
 #      partitions:
 #
 #        1. LARCHEFI  (FAT32) — systemd-boot and its entries, larch-os/vmlinuz,
 #                               larch-os/sys.initramfs, larch-os/updater.initramfs
-#        2. LARCHSYS  (ext4)  — sys/: the OS root's squashfs layers (base,
-#                               this computer's driver layers, the chosen
-#                               desktop; stacked by sys.initramfs), version,
-#                               desktop (shared/lib/sys.sh)
+#        2. LARCHSYS  (ext4)  — sys/: the OS root's squashfs image
+#                               (system.squashfs, mounted by sys.initramfs)
+#                               and its version (shared/lib/sys.sh)
 #        3. LARCHCONF (ext4)  — /conf: etc-overlay/ + etc-overlay-work/, the
 #                               upper layer of the /etc overlay, holding only
 #                               the account files; etc/, the files the
@@ -97,7 +96,6 @@ if [ "$AUTO_YES" -ne 1 ]; then
         --backtitle "$DIALOG_BT" --title " Confirm Installation " \
         --yesno "\
   Larch OS         : $REL_NAME$_dl
-  Driver layers    : ${WANT_DRIVERS:-none}
   Full name        : $LARCH_FULLNAME
   Username         : $LARCH_USERNAME
   Hostname         : $LARCH_HOSTNAME
@@ -108,7 +106,7 @@ if [ "$AUTO_YES" -ne 1 ]; then
   Home partition   : $PART4  (ext4, remainder, LARCHHOME)
 
   \Z1WARNING: ALL DATA ON $TARGET_DISK WILL BE DESTROYED.\Zn" \
-        20 72 \
+        19 72 \
         || { TARGET_DISK=""; continue; }
     clear_screen
 fi
@@ -165,16 +163,16 @@ while true; do
 done
 
 show_step "Installing $REL_NAME"
-# The layers stay mounted at $NEW_MNT (check_release): moving their files
-# within LARCHSYS doesn't disturb the loop devices.
-install_layers "$STAGE" "$MOUNT_SYS" "$REL_LAYERS" "$NEW_VERSION" "$REL_DESKTOP" \
-    || die "Could not install the system layers on $PART2."
+# The image stays mounted at $NEW_MNT (check_release): moving its file
+# within LARCHSYS doesn't disturb the loop device.
+install_system "$STAGE" "$MOUNT_SYS" "$NEW_VERSION" \
+    || die "Could not install the system image on $PART2."
 install_boot_files "$STAGE" "$MOUNT_EFI" || die "Could not install the kernel and bootloader on $PART1."
 rm -rf "$STAGE"
 sync
 umount "$MOUNT_EFI"
 
-# The layers (still mounted as a root at $NEW_MNT by check_release) are where the
+# The image (still mounted at $NEW_MNT by check_release) is where the
 # identity files and the account names in use come from, and its /etc/skel
 # seeds the home directory.
 MOUNT_IMG="$NEW_MNT"

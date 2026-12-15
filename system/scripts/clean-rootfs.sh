@@ -1,9 +1,9 @@
 #!/bin/bash
-# scripts/clean-rootfs.sh — runs INSIDE a layer's build root, the last step before squashfs
-# Called by system/build.sh (strip_root: the base, stage 5; each driver layer, 6;
-# each desktop, 7), after the builder removed remove.list's
-# packages and the orphans, with the base + layer remove-files.list as
-# /remove-files.list and a desktop's launcher.list (if any) as /launcher.list.
+# scripts/clean-rootfs.sh — runs INSIDE the image's build root, the last step before squashfs
+# Called by system/build.sh (strip_root, stage 5), after the builder removed
+# remove.list's packages and the orphans, with the base's + the drivers' +
+# the desktop's remove-files.list as /remove-files.list and the desktop's
+# launcher.list (if any) as /launcher.list.
 # build.sh's library guard checks the result afterwards.
 
 set -euo pipefail
@@ -40,7 +40,7 @@ done
 log "setuid/setgid files left:"
 find / -xdev -type f \( -perm -4000 -o -perm -2000 \) 2>/dev/null | sort | sed 's/^/      /'
 
-# ── Launcher allow-list (desktops/<desktop>/launcher.list) ───────────────────
+# ── Launcher allow-list (desktop/launcher.list) ──────────────────────────────
 # Every .desktop entry the list doesn't name gets NoDisplay=true: still there
 # for file associations and D-Bus activation, just not in the app grid.
 if [ -f /launcher.list ]; then

@@ -52,6 +52,6 @@ ENV LARCH_OUTPUT_DIR=/output
 
 # Entrypoint: dispatches to system/build.sh and installer/build.sh.
 # With no arguments it runs a full build; forward stage flags as CMD args, e.g.
-#   docker run --privileged ... larch-os-builder system --stage 6
+#   docker run --privileged ... larch-os-builder system --stage 5
 # (the ./docker-build.sh wrapper does this for you).
 ENTRYPOINT ["./docker-entrypoint.sh"]

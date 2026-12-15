@@ -6,7 +6,7 @@
 #
 # Accounts are changed with the installed image's own tools (useradd, userdel,
 # chpasswd, unix_chkpwd), chrooted into the image as the running system sees
-# it: its squashfs layers stacked (shared/lib/sys.sh mount_layers), LARCHCONF on its /conf, /etc overlaid with
+# it: its squashfs image mounted (shared/lib/sys.sh mount_system), LARCHCONF on its /conf, /etc overlaid with
 # LARCHCONF's accounts layer and its files and directories in place (conf.sh
 # mount_etc), /var's directories bind-mounted from it (mount_var) exactly as
 # sys.initramfs does, LARCHHOME at /home. So the hashes,
@@ -14,8 +14,7 @@
 # password changed in GNOME (yescrypt) is checked like the lock screen does.
 
 IMG_MNT="$RUN/img"
-IMG_LAYERS="$RUN/img-layers"   # the installed layers, loop-mounted
-mkdir -p "$IMG_MNT" "$IMG_LAYERS"
+mkdir -p "$IMG_MNT"
 IMG_OPEN=0
 
 conf_mount() {
@@ -37,8 +36,8 @@ img_open() {
     TARGET_HOME=$(part_on_disk "$TARGET_DISK" LARCHHOME) \
         || { note "Users" "  No LARCHHOME partition on /dev/$TARGET_DISK."; return 1; }
     conf_mount || return 1
-    if ! _sys=$(sys_dir "$SYS_MNT") || ! mount_layers "$_sys" "$IMG_LAYERS" "$IMG_MNT"; then
-        note "Users" "  Could not mount the installed system (its layers on LARCHSYS)."
+    if ! _sys=$(sys_dir "$SYS_MNT") || ! mount_system "$_sys" "$IMG_MNT"; then
+        note "Users" "  Could not mount the installed system (its image on LARCHSYS)."
         conf_umount; return 1
     fi
     IMG_OPEN=1
@@ -67,7 +66,7 @@ img_close() {
     umount_var "$IMG_MNT"
     umount_etc "$IMG_MNT"
     umount "$IMG_MNT/conf" 2>/dev/null || umount -l "$IMG_MNT/conf" 2>/dev/null || true
-    umount_layers "$IMG_MNT" "$IMG_LAYERS"
+    umount_system "$IMG_MNT"
     IMG_OPEN=0
     conf_umount
 }

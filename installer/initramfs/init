@@ -4,8 +4,8 @@
 # GRUB boots the ISO's kernel with this initramfs. Everything the installer
 # needs is in here — its own storage, network and input drivers and firmware
 # (installer/build.sh), the tools, and the installer itself. The ISO carries
-# no system files: the installer downloads the Larch OS release and desktop
-# the user picks.
+# no system files: the installer downloads the Larch OS release the user
+# picks.
 #
 # No switch_root: the installer runs to completion from this initramfs, then
 # reboots.

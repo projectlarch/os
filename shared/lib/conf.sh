@@ -12,8 +12,8 @@
 #   var/          /var's writable directories (VAR_DIRS): var/lib, var/log,
 #                 var/cache and var/spool, bind-mounted over the image's
 #                 (mount_var). The rest of /var is the read-only image.
-# The installer creates them (seed_layers). Updates leave them alone, desktop
-# switches included. "Reset LARCH OS" (Manage LARCH) replaces them with
+# The installer creates them (seed_layers). Updates leave them alone.
+# "Reset LARCH OS" (Manage LARCH) replaces them with
 # layers holding nothing but the machine's identity and accounts
 # (rebuild_layers + swap_layers).
 

@@ -2,8 +2,9 @@
 # packages installed together with its kmod (they require it).
 # system/build.sh (stage 4) builds each akmod's kmod RPM with akmodsbuild IN
 # THE BUILDER, against the rootfs's kernel, and installs the RPMs into the
-# rootfs: no compiler or kernel headers ever enter the image. Driver layers
-# (system/drivers/<layer>/akmods.list) are built the same way, into their layer.
+# rootfs: no compiler or kernel headers ever enter the image. The drivers'
+# (system/drivers/<driver>/akmods.list) are built the same way, into the
+# image (stage 5).
 #
 # Broadcom BCM4360 Wi-Fi (2015 MacBook Air): no open-source driver.
 akmod-wl             broadcom-wl

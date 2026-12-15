@@ -3,11 +3,11 @@ name: Build installer
 # Builds the Larch OS installer ISO inside the privileged Docker builder and
 # publishes it as a GitHub Release. The ISO carries no system files: it boots
 # the system's (Fedora) kernel with installer.initramfs (drivers, firmware, tools), and the
-# installer downloads the system release and desktop the user picks
+# installer downloads the system release the user picks
 # (build-system.yml).
 #
 # The installer is built from the system rootfs (kernel, drivers, firmware,
-# tools), so its base is built first (system stages 1-4; no desktops).
+# tools), so its base is built first (system stages 1-4; no drivers or desktop).
 #
 #   - Push an installer tag (installer-v*) → build + create a Release with the ISO
 #   - Run manually (workflow_dispatch)     → build + upload it as a workflow artifact

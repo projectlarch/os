@@ -41,7 +41,7 @@ install-deps: ## Install host-side tools for QEMU testing (the build itself only
 ## ── Incremental rebuild targets ──────────────────────────────────────────────
 
 .PHONY: squashfs
-squashfs: ## Rebuild the layers and release files (system stages 5+) after rootfs edits
+squashfs: ## Rebuild the image and release files (system stages 5+) after rootfs edits
 	$(BUILD) system --stage 5
 
 ## ── Docker build modes ───────────────────────────────────────────────────────
@@ -53,7 +53,7 @@ docker-dev: ## Docker build with source bind-mounted (fast iteration)
 	./docker-build.sh --dev
 
 .PHONY: docker-stage
-docker-stage: ## Resume a build from a stage: make docker-stage TARGET=system STAGE=6
+docker-stage: ## Resume a build from a stage: make docker-stage TARGET=system STAGE=5
 	./docker-build.sh $(TARGET) --stage $(STAGE)
 
 .PHONY: docker-shell

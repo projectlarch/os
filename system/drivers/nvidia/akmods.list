@@ -1,8 +1,8 @@
-# The NVIDIA layer's out-of-tree kernel module (same format as
+# NVIDIA's out-of-tree kernel module (same format as
 # system/config/akmods.list): one line per akmod, followed by the userspace
 # packages installed together with its kmod. Built by system/build.sh
-# (stage 6) in the builder against the base's kernel, installed into this
-# layer only.
+# (stage 5) in the builder against the base's kernel, installed into the
+# image (not the base rootfs, so not into any initramfs).
 #
 # NVIDIA 580: the last branch that supports Pascal (GTX 10xx) through Ada;
 # RPM Fusion's current branch (590+) dropped Pascal.

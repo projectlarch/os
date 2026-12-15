@@ -2,9 +2,9 @@
 # scripts/setup-chroot.sh — runs INSIDE the base rootfs (system stage 4)
 # Called by system/build.sh as: chroot work/rootfs /setup-chroot.sh, after the
 # builder's dnf installed config/packages.list and the kmods into it.
-# Configures the BASE every desktop image is copied from: locale, identity
+# Configures the BASE the image is copied from: locale, identity
 # placeholders, the default user, shared services. Desktop-specific setup lives
-# in system/desktops/<desktop>/ (scripts/setup-desktop.sh, stage 7).
+# in system/desktop/ (scripts/setup-desktop.sh, stage 5).
 
 set -euo pipefail
 
@@ -65,7 +65,7 @@ usermod -aG audio,video,input larch
 # ── Systemd services ─────────────────────────────────────────────────────────
 # The packages' scriptlets applied Fedora's presets; set exactly what larch runs.
 log "Enabling systemd services"
-# (The NVIDIA services are the nvidia layer's: system/drivers/nvidia/setup.sh.)
+# (The NVIDIA services are enabled by system/drivers/nvidia/setup.sh, stage 5.)
 systemctl enable NetworkManager bluetooth cups.socket cups-browsed avahi-daemon chronyd switcheroo-control
 systemctl set-default graphical.target
 # systemd-oomd: Fedora's userspace OOM killer — masked, the kernel's OOM
@@ -131,7 +131,7 @@ mkdir -p /conf /media /var/tmp
 # ── Busybox applets as commands ──────────────────────────────────────────────
 # Fedora's busybox (there for the initramfs builds) links none of its applets.
 # These harmless user tools get a command where no package provides one; a
-# package that ships one later (here or in a layer) replaces the link. Never
+# package that ships one later (here or in stage 5) replaces the link. Never
 # applets that manage users or packages, configure the network, run servers,
 # cron, an init or a shell (see CLAUDE.md's design principles).
 BUSYBOX_LINKS="clear reset resize ttysize script scriptreplay

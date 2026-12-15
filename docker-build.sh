@@ -5,10 +5,9 @@
 #   ./docker-build.sh                      # both → output/system/ + output/larch-installer.iso
 #   ./docker-build.sh system               # the system release files → output/system/
 #   ./docker-build.sh installer            # the installer ISO (needs system stages 2-4)
-#   ./docker-build.sh system --stage 7     # resume a build from a stage
+#   ./docker-build.sh system --stage 5     # resume a build from a stage
 #   ./docker-build.sh installer --only 2   # run exactly one stage
 #   ./docker-build.sh system --to 4        # stop after a stage (4 = the base, enough for the installer)
-#   ./docker-build.sh system --desktop gnome   # only some desktops (or LARCH_DESKTOPS="gnome kde")
 #
 # Modes:
 #   --dev     bind-mount the source (faster iteration, no image rebuild)
@@ -89,7 +88,7 @@ DOCKER_RUN_ARGS=(
     -v "$OUTPUT_DIR:/output"          # release files + ISO go here
     -e "LARCH_OUTPUT_DIR=/output"
 )
-for _var in LARCH_VERSION LARCH_DESKTOPS GITHUB_TOKEN; do
+for _var in LARCH_VERSION GITHUB_TOKEN; do
     if [ -n "${!_var:-}" ]; then DOCKER_RUN_ARGS+=(-e "$_var=${!_var}"); fi
 done
 

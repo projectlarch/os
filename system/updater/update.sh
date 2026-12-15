@@ -19,29 +19,24 @@
 #
 #   1. Get online: DHCP on a cable if one is plugged in, else list Wi-Fi
 #      networks and ask for the password (never stored).
-#   2. List the last $RELEASES_SHOWN releases on GitHub, one entry per desktop
-#      (larch-gnome-v0.1.5, larch-cosmic-v0.1.5, larch-gnome-v0.1.4, …), and
-#      ask which one. Any desktop can be picked: that is how the desktop is
-#      switched.
+#   2. List the last $RELEASES_SHOWN releases on GitHub (larch-v0.1.5,
+#      larch-v0.1.4, …) and ask which one.
 #   3. Download its files (shared/lib/release.sh) into LARCHSYS:/.staging and
-#      verify them against SHA256SUMS: the base layer, this computer's driver
-#      layers (detected again at every update, shared/lib/sys.sh
-#      wanted_drivers) and the desktop's; check that the stacked layers are
-#      Larch OS with that desktop, all from one build, and that the kernel,
-#      both initramfs and the base's modules belong together.
-#   4. Swap everything in: the layers by swapping LARCHSYS:/sys.new and sys
-#      (ext4 renames, sys.sh install_layers), the kernel, sys.initramfs,
+#      verify them against SHA256SUMS; check that the image is Larch OS and
+#      that the kernel, both initramfs and the image's modules belong
+#      together.
+#   4. Swap everything in: the image by swapping LARCHSYS:/sys.new and sys
+#      (ext4 renames, sys.sh install_system), the kernel, sys.initramfs,
 #      updater.initramfs, systemd-boot (BOOTX64.EFI) and its entries
 #      (loader.tar) on LARCHEFI (each copied beside the old file, then
 #      renamed). Until step 4 the installed system is untouched.
 #
-# No partitioning, and the update mounts neither LARCHHOME nor LARCHCONF —
-# not even on a desktop switch: /etc's account overlay, LARCHCONF's /etc files
-# and directories and /var's (accounts, networks, printers, every setting)
-# carry over as they are. The new image's system users are added on its first
-# boot by systemd-sysusers (which runs at every boot: a switched-to desktop's
-# layer can be older than the overlay's .updated stamp). Reset LARCH OS is
-# the clean slate.
+# No partitioning, and the update mounts neither LARCHHOME nor LARCHCONF:
+# /etc's account overlay, LARCHCONF's /etc files and directories and /var's
+# (accounts, networks, printers, every setting) carry over as they are. The
+# new image's system users are added on its first boot by systemd-sysusers
+# (which runs at every boot: an older release's image can be older than the
+# overlay's .updated stamp). Reset LARCH OS is the clean slate.
 
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
@@ -115,8 +110,7 @@ mount -t ext4 "/dev/$TARGET_SYS" "$SYS_MNT" || die "Could not mount the system p
 mount -t vfat "/dev/$TARGET_EFI" "$EFI_MNT" || die "Could not mount the EFI partition /dev/$TARGET_EFI."
 CURRENT_SYS=$(sys_dir "$SYS_MNT") || CURRENT_SYS="$SYS_MNT/$SYS_DIR"
 CURRENT_VERSION=$(cat "$CURRENT_SYS/version" 2>/dev/null || true)
-CURRENT_DESKTOP=$(cat "$CURRENT_SYS/desktop" 2>/dev/null || echo gnome)
-CURRENT="larch-$CURRENT_DESKTOP-${CURRENT_VERSION:-unknown}"
+CURRENT="larch-${CURRENT_VERSION:-unknown}"
 # Left over from an interrupted update.
 rm -rf "$STAGE"
 
@@ -127,29 +121,17 @@ update_system() {
 
     while true; do
         lookup_releases
-        choose_release "$CURRENT" "$(default_release "$CURRENT_DESKTOP")" Back || return 0
-        SWITCH=0
-        _switch_note=""
-        if [ "$REL_DESKTOP" != "$CURRENT_DESKTOP" ]; then
-            SWITCH=1
-            _switch_note="
-
-      \Z1This switches the desktop from $CURRENT_DESKTOP to $REL_DESKTOP.\Zn
-      Accounts and system settings are kept as they are. If the new
-      desktop misbehaves, Reset LARCH OS returns the system settings
-      to how they were right after installation."
-        fi
-        dialog --colors --backtitle "$DIALOG_BT" --title " Update " \
+        choose_release "$CURRENT" "$(default_release)" Back || return 0
+        dialog --backtitle "$DIALOG_BT" --title " Update " \
             --yes-label "Install" --no-label "Back" \
             --yesno "\
       Installed        : $CURRENT
       New              : $REL_NAME
-      Driver layers    : ${WANT_DRIVERS:-none}
       Download         : $(( REL_SIZE / 1048576 )) MB
       System partition : /dev/$TARGET_SYS
 
       The system files are replaced once the download is verified.
-      Your files and apps are kept.$_switch_note" $(( SWITCH ? 20 : 15 )) 74 \
+      Your files and apps are kept." 14 74 \
             || continue
         if [ "$(free_bytes "$SYS_MNT")" -lt $(( REL_SIZE + 64 * 1048576 )) ]; then
             note "Not enough space" "  The system partition has $(( $(free_bytes "$SYS_MNT") / 1048576 )) MB free; this release needs\n  $(( REL_SIZE / 1048576 + 64 )) MB to download next to the installed system."
@@ -177,8 +159,8 @@ install_release() {
     # same entry.
 
     msg "Installing" "Installing $REL_NAME..."
-    install_layers "$STAGE" "$SYS_MNT" "$REL_LAYERS" "$NEW_VERSION" "$REL_DESKTOP" \
-        || die "Could not install the new system layers on /dev/$TARGET_SYS. Reboot and pick \"Manage LARCH\" → \"Update LARCH\" to retry."
+    install_system "$STAGE" "$SYS_MNT" "$NEW_VERSION" \
+        || die "Could not install the new system image on /dev/$TARGET_SYS. Reboot and pick \"Manage LARCH\" → \"Update LARCH\" to retry."
     install_boot_files "$STAGE" "$EFI_MNT" \
         || die "Could not install the new kernel and bootloader on LARCHEFI (/dev/$TARGET_EFI). Reboot and pick \"Manage LARCH\" → \"Update LARCH\" to retry."
     rm -rf "$STAGE"

@@ -3,7 +3,7 @@
 #
 # The ISO holds only the installer: GRUB, the system's (Fedora) kernel and
 # installer.initramfs. No system files — the installer downloads the system
-# release and desktop the user picks. The kernel, drivers, firmware and tools all come from the
+# release the user picks. The kernel, drivers, firmware and tools all come from the
 # system's base rootfs, so this needs work/rootfs from system stages 2-4
 # (./docker-build.sh system --to 4).
 #

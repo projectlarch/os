@@ -5,14 +5,10 @@ name: Build system
 # Release — what the installer ISO and the "Manage LARCH" boot entry download
 # (shared/lib/release.sh):
 #
-#   base.squashfs, <driver>.squashfs (one per system/drivers/<driver>),
-#   <desktop>.squashfs (one per system/desktops/<desktop>)
-#   vmlinuz  sys.initramfs  updater.initramfs  BOOTX64.EFI  loader.tar  SHA256SUMS
+#   system.squashfs  vmlinuz  sys.initramfs  updater.initramfs  BOOTX64.EFI
+#   loader.tar  SHA256SUMS
 #
-# Every layer is built in this one job on one base, so they all belong to the
-# one kernel the release ships. The installer and the updater list each
-# desktop as larch-<desktop>-<tag> (with the base and this computer's driver
-# layers).
+# The installer and the updater list each release as larch-<tag>.
 #
 #   - Push a version tag (v*)          → build + create a Release with them
 #   - Run manually (workflow_dispatch) → build + upload them as a workflow
@@ -20,8 +16,8 @@ name: Build system
 #
 # The installer ISO is released separately (build-installer.yml, tags
 # installer-v*); the installer and updater only consider releases that carry
-# the kernel, both initramfs, the bootloader, its entries, SHA256SUMS, the
-# base layer and at least one desktop layer.
+# system.squashfs, the kernel, both initramfs, the bootloader, its entries
+# and SHA256SUMS.
 
 on:
   push:

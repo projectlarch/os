@@ -1,6 +1,6 @@
-# Files and directories deleted from every layer before squashfs — the base
-# (stage 5), each driver layer (6) and desktop (7) applies this list plus its
-# own (scripts/clean-rootfs.sh, after remove.list and the orphans). For
+# Files and directories deleted from the image before squashfs (stage 5): this
+# list plus the drivers' and the desktop's own (scripts/clean-rootfs.sh,
+# after remove.list and the orphans). For
 # things whose package must stay, and for leftovers no package owns.
 #
 # One absolute path per line, removed recursively (rm -rf); # comments and
@@ -8,9 +8,9 @@
 # or glob that matches nothing is skipped. Don't list "/" or top-level dirs.
 
 # ── Package manager leftovers ────────────────────────────────────────────────
-# The package databases themselves stay in the build trees (the layers above
-# the base are installed with dnf on top of them) and are left out of every
-# squashfs instead (config/squashfs.exclude).
+# The package databases themselves stay in the build trees (the drivers and
+# the desktop are installed with dnf on top of the base's) and are left out of
+# the squashfs instead (config/squashfs.exclude).
 /var/cache/dnf
 /var/cache/libdnf5
 /var/cache/akmods
