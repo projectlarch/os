@@ -14,3 +14,32 @@ polkit.addRule(function(action, subject) {
         return polkit.Result.YES;
     }
 });
+
+// Mounting. Two rules in one:
+//
+// 1. Larch's own partitions (by GPT name or filesystem label, on any disk) are
+//    never mounted from the session, whichever filesystem-mount action udisks
+//    picks. LARCHEFI matters most: FAT has no owners, so udisks would hand the
+//    kernel and the bootloader to the user. UDISKS_IGNORE
+//    (99-larch-hide-system.rules) only hides a partition from the desktop.
+// 2. Other partitions of internal disks ("filesystem-mount-system", default
+//    auth_admin_keep, so otherwise always refused) may be mounted by the
+//    locally-seated active user if they are ext4, NTFS or exFAT: extra data
+//    drives. FAT is left out on purpose: that is what EFI partitions are.
+//    Removable drives need no rule (udisks allows "filesystem-mount").
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.udisks2.filesystem-mount") != 0) {
+        return polkit.Result.NOT_HANDLED;
+    }
+    var larch = /^LARCH(EFI|SYS|CONF|HOME)$/;
+    if (larch.test(action.lookup("partition.name") || "") ||
+        larch.test(action.lookup("id.label") || "")) {
+        return polkit.Result.NO;
+    }
+    if (action.id == "org.freedesktop.udisks2.filesystem-mount-system" &&
+        subject.local && subject.active &&
+        /^(ext4|ntfs|exfat)$/.test(action.lookup("id.type") || "")) {
+        return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+});
