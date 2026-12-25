@@ -1,0 +1,13 @@
+# Second builds of an akmod from akmods.list, with other rpm macros:
+# <akmod> <variant> <rpm macro…> (system/build.sh install_kmod_variants).
+# They go to /usr/lib/larch/kmods/<kver>/<name>-<variant>/, beside the
+# installed build, and sys.initramfs bind-mounts them over it when it picks
+# the variant (system/initramfs/sys/init, nvidia_variant).
+#
+# NVIDIA's open kernel module: Turing (GTX 16xx/RTX 20xx) on, and the only one
+# for Blackwell (RTX 50xx); NVIDIA's recommendation from Turing on. The
+# installed build is the closed one (Maxwell through Ada; AKMODS_MACROS).
+# Picked at boot the way RPM Fusion's akmod picks at build time: the open one
+# unless an NVIDIA GPU is in the akmod's list of those it can't drive
+# (nvidia-580xx-open.noopen-pciids).
+akmod-nvidia-580xx   open   %_with_kmod_nvidia_open 1

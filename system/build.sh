@@ -80,7 +80,7 @@ DRIVERS=${DRIVERS% }
 
 BUILD_NAME="system"
 END_STAGE=9
-parse_stage_args "${STAGE_ARGS[@]}"
+parse_stage_args "$@"
 
 [ "$(id -u)" -eq 0 ] || die "Must run as root inside the privileged builder (chroot, mounts, …) — use ./docker-build.sh"
 mkdir -p "$WORK_DIR" "$OUT_DIR"
@@ -238,13 +238,58 @@ install_compose() {
 }
 
 # ── Out-of-tree kernel modules ───────────────────────────────────────────────
-# install_kmods <root> <akmods.list>: akmods builds a kmod RPM per akmod for
-# the rootfs's kernel in the builder (kernel-devel of exactly that version;
-# akmodsbuild refuses root, so it runs as akmods' user), and the RPMs go into
-# <root> in one transaction with the userspace packages that require them.
-# Rebuilt only when the kernel or the akmod changed (work/kmods/<name>).
+# build_kmod <akmod> <kver> <cache name> <rpm macros>: akmodsbuild of the
+# akmod's source RPM for <kver>, in the builder (kernel-devel of exactly that
+# version; akmodsbuild refuses root, so it runs as akmods' user), with
+# <rpm macros> as its ~/.rpmmacros; the kmod RPMs land in work/kmods/<cache
+# name> (KMOD_OUT). Rebuilt only when the kernel, the akmod or the macros
+# changed.
+build_kmod() {
+    local ak=$1 kver=$2 cache=$3 macros=$4 name srpm stamp
+    name=${ak#akmod-}
+    srpm=$(readlink -f "/usr/src/akmods/$name-kmod.latest" 2>/dev/null || true)
+    [ -f "$srpm" ] || die "No akmods source RPM for $ak (/usr/src/akmods/$name-kmod.latest)"
+    stamp="$(basename "$srpm") $kver $macros"
+    KMOD_OUT="$KMOD_DIR/$cache"
+    if [ "$(cat "$KMOD_OUT/.built" 2>/dev/null)" != "$stamp" ]; then
+        info "  akmodsbuild $(basename "$srpm") for $kver ($cache)"
+        rm -rf "$KMOD_OUT" "$WORK_DIR/akmods-build"; mkdir -p "$KMOD_OUT" "$WORK_DIR/akmods-build"
+        printf '%s\n' "$macros" > "$WORK_DIR/akmods-build/.rpmmacros"
+        chown -R akmods: "$KMOD_OUT" "$WORK_DIR/akmods-build"
+        (cd "$WORK_DIR/akmods-build" && runuser -u akmods -- env HOME="$WORK_DIR/akmods-build" \
+            akmodsbuild --kernels "$kver" --outputdir "$KMOD_OUT" "$srpm") \
+            > "$WORK_DIR/akmods-$cache.log" 2>&1 \
+            || { tail -40 "$WORK_DIR/akmods-$cache.log" >&2; die "akmodsbuild failed for $cache"; }
+        echo "$stamp" > "$KMOD_OUT/.built"
+    else
+        info "  kmod-$name for $kver already built ($cache, $(basename "$srpm"))"
+    fi
+    compgen -G "$KMOD_OUT/kmod-$name-$kver-*.x86_64.rpm" >/dev/null \
+        || die "akmodsbuild left no kmod-$name-$kver RPM in $KMOD_OUT"
+}
+
+# kmod_setup <akmod…>: kernel-devel of the rootfs's kernel and the akmods
+# (their source RPMs) in the builder.
+kmod_setup() {
+    dnf -y -q --setopt=install_weak_deps=False install "kernel-devel-$(rootfs_kver)" "$@"
+    id akmods >/dev/null 2>&1 || useradd -r -M -d /var/cache/akmods akmods
+    mkdir -p "$KMOD_DIR"
+}
+
+# install_kmods <root> <akmods.list>: build_kmod for each akmod, and the RPMs
+# go into <root> in one transaction with the userspace packages that require
+# them.
+#
+# AKMODS_MACROS: the rpm macros of these builds.
+# _without_kmod_nvidia_detect: RPM Fusion's NVIDIA akmod picks the open or the
+# closed kernel module by running lspci on the machine that builds it; the
+# builder has no NVIDIA GPU, so it took the open one, which refuses every GPU
+# before Turing (GTX 10xx and older got no driver). Without the detection the
+# spec keeps the closed module: Maxwell through Ada. The open one (Turing on,
+# the only one for Blackwell) is a variant (install_kmod_variants).
+AKMODS_MACROS='%_without_kmod_nvidia_detect 1'
 install_kmods() {
-    local root=$1 list=$2 kver ak rest name srpm stamp out r f n
+    local root=$1 list=$2 kver ak rest r f n
     local akmods=() pkgs=() rpms=() more=()
     kver=$(rootfs_kver)
     while read -r ak rest; do
@@ -253,31 +298,10 @@ install_kmods() {
     done < <(list_entries "$list")
     [ "${#akmods[@]}" -gt 0 ] || return 0
     info "Building kmods for kernel $kver (akmods, in the builder): ${akmods[*]}"
-    dnf -y -q --setopt=install_weak_deps=False install "kernel-devel-$kver" "${akmods[@]}"
-    id akmods >/dev/null 2>&1 || useradd -r -M -d /var/cache/akmods akmods
-    mkdir -p "$KMOD_DIR"
+    kmod_setup "${akmods[@]}"
     for ak in "${akmods[@]}"; do
-        name=${ak#akmod-}
-        srpm=$(readlink -f "/usr/src/akmods/$name-kmod.latest" 2>/dev/null || true)
-        [ -f "$srpm" ] || die "No akmods source RPM for $ak (/usr/src/akmods/$name-kmod.latest)"
-        stamp="$(basename "$srpm") $kver"
-        out="$KMOD_DIR/$name"
-        if [ "$(cat "$out/.built" 2>/dev/null)" != "$stamp" ]; then
-            info "  akmodsbuild $(basename "$srpm") for $kver"
-            rm -rf "$out" "$WORK_DIR/akmods-build"; mkdir -p "$out" "$WORK_DIR/akmods-build"
-            chown akmods: "$out" "$WORK_DIR/akmods-build"
-            (cd "$WORK_DIR/akmods-build" && runuser -u akmods -- env HOME="$WORK_DIR/akmods-build" \
-                akmodsbuild --kernels "$kver" --outputdir "$out" "$srpm") \
-                > "$WORK_DIR/akmods-$name.log" 2>&1 \
-                || { tail -40 "$WORK_DIR/akmods-$name.log" >&2; die "akmodsbuild failed for $name"; }
-            echo "$stamp" > "$out/.built"
-        else
-            info "  kmod-$name for $kver already built ($(basename "$srpm"))"
-        fi
-        for r in "$out"/kmod-"$name"-"$kver"-*.x86_64.rpm; do
-            [ -f "$r" ] || die "akmodsbuild left no kmod-$name-$kver RPM in $out"
-            rpms+=("$r")
-        done
+        build_kmod "$ak" "$kver" "${ak#akmod-}" "$AKMODS_MACROS"
+        for r in "$KMOD_OUT"/kmod-"${ak#akmod-}"-"$kver"-*.x86_64.rpm; do rpms+=("$r"); done
     done
     dnf_root "$root" install "${rpms[@]}" ${pkgs[@]+"${pkgs[@]}"}
     chroot "$root" depmod -a "$kver"
@@ -292,6 +316,67 @@ install_kmods() {
         done < <(rpm -qlp "$r" 2>/dev/null)
         [ "$n" -gt 0 ] || die "$(basename "$r") carries no kernel module"
     done
+}
+
+# install_kmod_variants <root> <kmod-variants.list>: a second build of an
+# akmod that install_kmods already installed, with other rpm macros (a line:
+# <akmod> <variant> <rpm macro…>). Its modules can't go into the modules tree
+# (same names: depmod would index one of the two), so they go to
+# /usr/lib/larch/kmods/<kver>/<name>-<variant>/, laid out as under
+# /usr/lib/modules/<kver>/; sys.initramfs bind-mounts each of its directories
+# over the installed one when it picks the variant. That works only if both
+# builds carry the same module files with the same dependencies, so the
+# modules.dep/softdep of the installed build hold for the variant: checked
+# here. Its akmod's kmodsrc list of the PCI IDs the open module can't drive,
+# if it has one, goes beside it as <name>-<variant>.noopen-pciids.
+install_kmod_variants() {
+    local root=$1 list=$2 kver ak variant macros name dst x m rel f a b tarball
+    kver=$(rootfs_kver)
+    while read -r ak variant macros; do
+        [ -n "$ak" ] || continue
+        name=${ak#akmod-}
+        info "Building the $variant variant of $ak for kernel $kver"
+        kmod_setup "$ak"
+        build_kmod "$ak" "$kver" "$name-$variant" "$macros"
+        dst="$root/usr/lib/larch/kmods/$kver/$name-$variant"
+        x="$WORK_DIR/kmod-variant"
+        rm -rf "$dst" "$x"; mkdir -p "$dst" "$x"
+        for f in "$KMOD_OUT"/kmod-"$name"-"$kver"-*.x86_64.rpm; do
+            (cd "$x" && rpm2cpio "$f" | cpio -idm --quiet)
+        done
+        # kmodtool's RPMs say /lib/modules (the /usr/lib symlink's other side).
+        f=$x/usr/lib/modules/$kver; [ -d "$f" ] || f=$x/lib/modules/$kver
+        [ -d "$f" ] || die "$name-$variant: no modules for $kver in its RPM"
+        cp -a "$f/." "$dst/"
+        rm -rf "$x"
+        # The same modules as the installed build, with the same dependencies.
+        a=$(cd "$dst" && find . -name '*.ko*' -printf '%P\n' | sort)
+        [ -n "$a" ] || die "$name-$variant carries no kernel module"
+        b=$(cd "$root/usr/lib/modules/$kver" && for d in $(printf '%s\n' "$a" | xargs -n1 dirname | sort -u); do
+                find "$d" -maxdepth 1 -name '*.ko*'; done | sort)
+        [ "$a" = "$b" ] || die "$name-$variant: not the same modules as the installed $name (${a//$'\n'/ } / ${b//$'\n'/ })"
+        # Its dependencies: no more than the installed one's (modules.dep loads
+        # those); its softdeps: the installed one's, or declared in the
+        # driver's modprobe.d (<pre/post: a,b> → "softdep <module> pre: a b").
+        for rel in $a; do
+            m=$(modinfo -F name "$dst/$rel")
+            for f in $(modinfo -F depends "$dst/$rel" | tr ',' ' '); do
+                case ",$(modinfo -F depends "$root/usr/lib/modules/$kver/$rel")," in *",$f,"*) ;;
+                    *) die "$name-$variant: $m depends on $f, the installed one doesn't" ;; esac
+            done
+            x=$(modinfo -F softdep "$dst/$rel" | tr ',' ' ')
+            [ -z "$x" ] || [ "$x" = "$(modinfo -F softdep "$root/usr/lib/modules/$kver/$rel" | tr ',' ' ')" ] \
+                || grep -qsxF "softdep $m $x" "$(dirname "$list")"/rootfs-overlay/etc/modprobe.d/*.conf \
+                || die "$name-$variant: $m has softdep '$x': add 'softdep $m $x' to $(dirname "$list")/rootfs-overlay/etc/modprobe.d/"
+        done
+        tarball=$(ls /usr/share/"$name"-kmod-*/"$name"-kmod-*.tar.xz 2>/dev/null | head -1)
+        rm -f "$dst.noopen-pciids"
+        if [ -n "$tarball" ] && tar -tJf "$tarball" supported-gpus/nvidia-kmod-noopen-pciids.txt >/dev/null 2>&1; then
+            tar -xJOf "$tarball" supported-gpus/nvidia-kmod-noopen-pciids.txt \
+                | tr 'A-F' 'a-f' | grep -E '^[0-9a-f]{4}:[0-9a-f]{4}$' > "$dst.noopen-pciids"
+            info "  $(wc -l < "$dst.noopen-pciids") PCI IDs the open module can't drive"
+        fi
+    done < <(list_entries "$list")
 }
 
 # ── Shared-library guard ─────────────────────────────────────────────────────
@@ -419,7 +504,7 @@ etc_links() {
 # ── Stage 1: check-deps ──────────────────────────────────────────────────────
 run_stage 1 "check-deps" && {
     MISSING=()
-    for cmd in dnf rpm readelf akmodsbuild mksquashfs rsync cpio find xz gzip sha256sum; do
+    for cmd in dnf rpm rpm2cpio modinfo readelf akmodsbuild mksquashfs rsync cpio find xz gzip sha256sum; do
         command -v "$cmd" &>/dev/null || MISSING+=("$cmd")
     done
     if [ "${#MISSING[@]}" -gt 0 ]; then
@@ -506,6 +591,7 @@ run_stage 5 "image — the base, the drivers and the desktop in work/image, stri
         dir="$SYSTEM_DIR/drivers/$d"
         info "[$d] Installing the driver"
         if [ -f "$dir/akmods.list" ]; then install_kmods "$root" "$dir/akmods.list"; fi
+        if [ -f "$dir/kmod-variants.list" ]; then install_kmod_variants "$root" "$dir/kmod-variants.list"; fi
         if [ -f "$dir/packages.list" ]; then
             # shellcheck disable=SC2046
             dnf_root "$root" install --exclude='kernel*' $(list_entries "$dir/packages.list")
