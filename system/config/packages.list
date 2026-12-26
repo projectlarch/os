@@ -61,6 +61,7 @@ xcb-util-keysyms
 xcb-util-renderutil
 xcb-util-cursor
 libXScrnSaver
+sdl2-compat
 xorg-x11-server-Xwayland
 
 mesa-va-drivers-freeworld
