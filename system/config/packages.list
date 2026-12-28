@@ -129,6 +129,7 @@ busybox
 dialog
 dosfstools
 e2fsprogs
+exfatprogs
 systemd-boot-unsigned
 
 linux-firmware
