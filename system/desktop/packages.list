@@ -21,6 +21,9 @@ nautilus
 # for images (PNG, JPEG, GIF, WebP, TIFF, SVG, HEIF, JPEG XL). It is only a weak
 # dependency of Nautilus, so without it every file shows its generic icon.
 glycin-thumbnailer
+# HEIC photos (iPhones): libheif's HEVC decoder, on the base's ffmpeg-libs. Only
+# a weak dependency of libheif; without it glycin opens AVIF but not HEIC.
+libheif-ffmpeg
 # Video thumbnails and audio album art (gst-video-/gst-audio-thumbnailer), with
 # the GStreamer plugins already in the image (base + good: VP8/VP9, Theora, and
 # the MP4/MKV/WebM/Ogg containers), dav1d for AV1, and libav for H.264, H.265,
